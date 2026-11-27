@@ -62,7 +62,8 @@ def main():
     password = uuid.uuid4().hex
     line = {'区域': '示例区', '客户名称': '示例企业（虚构）', '产品类型': '互联网专线',
             '产品号码': marker, '传输接入方式': 'GPON', '用户地址': '192.0.2.10',
-            '网关地址': '192.0.2.9', '备注': '原始字段保留测试'}
+            '网关地址': '192.0.2.9', '自带客户端互联IP': '198.51.100.210/29|198.51.100.214/29',
+            '自带局端互联IP': '2001:DB8::9/64', '备注': '原始字段保留测试'}
     onu = {'ONUID': marker, 'ONU名称': '示例ONU', '客户名称': '示例企业（虚构）',
            '产品号码': marker, '业务类型': '互联网专线', 'SN码': marker,
            'ONU密码': 'DEMO-NOT-A-CREDENTIAL'}
@@ -119,6 +120,18 @@ def main():
                 item = response.json()['items'][0]
                 detail = client.get(f'/api/lines/{item["id"]}', headers=headers)
                 assert detail.status_code == 200 and detail.json()['raw_data'] == line
+                for field in ['ip_address', 'keyword']:
+                    for address in ['192.0.2.10', '192.0.2.9', '198.51.100.214', '2001:db8::9']:
+                        params = {field: address, 'product_number': marker}
+                        filtered = client.get('/api/lines/search', params=params, headers=headers)
+                        assert filtered.status_code == 200 and filtered.json()['total'] == 1
+                        exported = client.get('/api/lines/export', params=params, headers=headers)
+                        assert exported.status_code == (403 if role == 'viewer' else 200)
+                        if role != 'viewer':
+                            assert exported.json()['count'] == 1
+                for address in ['%', '_', '203.0.113.99', "' OR 1=1 --"]:
+                    filtered = client.get('/api/lines/search', params={'ip_address': address}, headers=headers)
+                    assert filtered.status_code == 200 and filtered.json()['total'] == 0
                 for kind in ['lines', 'onu']:
                     export = client.get(f'/api/{kind}/export', params={'product_number': marker}, headers=headers)
                     assert export.status_code == (403 if role == 'viewer' else 200)

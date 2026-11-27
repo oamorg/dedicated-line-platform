@@ -890,6 +890,12 @@ function textIncludes(value, keyword) {
   return left.includes(right);
 }
 
+function lineIpValues(item) {
+  const raw = item.raw_data || {};
+  return [item.user_address, item.gateway_address,
+    raw["用户地址"], raw["网关地址"], raw["自带客户端互联IP"], raw["自带局端互联IP"]];
+}
+
 function filterPreviewLines(params = {}) {
   let items = [...previewData.lineItems];
   if (params.source_type) {
@@ -907,9 +913,13 @@ function filterPreviewLines(params = {}) {
   if (params.service_status) {
     items = items.filter((item) => textIncludes(item.service_status, params.service_status));
   }
+  if (params.ip_address) {
+    items = items.filter((item) => lineIpValues(item).some((value) => textIncludes(value, params.ip_address)));
+  }
   if (params.keyword) {
     items = items.filter((item) =>
-      [item.customer_name, item.product_number, item.line_name, item.transmission_circuit_display, item.related_city]
+      [item.customer_name, item.product_number, item.line_name, item.order_no, item.client_room_address,
+        item.transmission_circuit_display, item.related_city, ...lineIpValues(item)]
         .some((value) => textIncludes(value, params.keyword))
     );
   }

@@ -428,6 +428,23 @@ def _log_admin_action(
     )
 
 
+LINE_IP_RAW_KEYS = ("用户地址", "网关地址", "自带客户端互联IP", "自带局端互联IP")
+
+
+def _line_ip_filter(bind_name: str) -> str:
+    # Search only address fields, never room addresses or arbitrary raw-data text.
+    return "(" + " OR ".join(
+        f"""LOWER(NULLIF(JSON_UNQUOTE(JSON_EXTRACT(raw_data, '$."{key}"')), 'null'))
+            LIKE :{bind_name} ESCAPE '!'"""
+        for key in LINE_IP_RAW_KEYS
+    ) + ")"
+
+
+def _ip_contains_pattern(value: str) -> str:
+    escaped = value.strip().lower().replace("!", "!!").replace("%", "!%").replace("_", "!_")
+    return f"%{escaped}%"
+
+
 def _build_line_filters(
     source_type: Optional[str],
     product_type: Optional[str],
@@ -438,6 +455,7 @@ def _build_line_filters(
     start_date: Optional[date],
     end_date: Optional[date],
     keyword: Optional[str],
+    ip_address: Optional[str] = None,
 ) -> tuple[str, dict[str, Any]]:
     conditions: list[str] = []
     params: dict[str, Any] = {}
@@ -460,6 +478,9 @@ def _build_line_filters(
     if service_status:
         conditions.append("service_status = :service_status")
         params["service_status"] = service_status
+    if ip_address and ip_address.strip():
+        conditions.append(_line_ip_filter("ip_address"))
+        params["ip_address"] = _ip_contains_pattern(ip_address)
     if start_date:
         conditions.append("open_time >= :start_dt")
         params["start_dt"] = datetime.combine(start_date, time.min)
@@ -469,9 +490,11 @@ def _build_line_filters(
     if keyword:
         conditions.append(
             "(customer_name LIKE :kw OR product_number LIKE :kw "
-            "OR line_name LIKE :kw OR order_no LIKE :kw OR client_room_address LIKE :kw)"
+            "OR line_name LIKE :kw OR order_no LIKE :kw OR client_room_address LIKE :kw "
+            f"OR {_line_ip_filter('ip_kw')})"
         )
         params["kw"] = f"%{keyword}%"
+        params["ip_kw"] = _ip_contains_pattern(keyword)
 
     where_sql = " AND ".join(conditions) if conditions else "1=1"
     return where_sql, params
@@ -1299,9 +1322,10 @@ def search_lines(
     customer_name: Optional[str] = Query(None, description="客户名称(模糊)"),
     product_number: Optional[str] = Query(None, description="产品号码(精确)"),
     service_status: Optional[str] = Query(None, description="业务状态"),
+    ip_address: Optional[str] = Query(None, max_length=128, description="IP地址或片段，匹配用户IP、网关及IPVPN互联IP"),
     start_date: Optional[date] = Query(None, description="开通日期起始(YYYY-MM-DD)"),
     end_date: Optional[date] = Query(None, description="开通日期结束(YYYY-MM-DD)"),
-    keyword: Optional[str] = Query(None, description="综合关键字"),
+    keyword: Optional[str] = Query(None, description="综合关键字，支持客户、产品号码、订单号、地址及IP"),
     page: int = Query(1, ge=1),
     size: int = Query(20, ge=1, le=200),
     db: Session = Depends(get_db),
@@ -1315,6 +1339,7 @@ def search_lines(
         customer_name=customer_name,
         product_number=product_number,
         service_status=service_status,
+        ip_address=ip_address,
         start_date=start_date,
         end_date=end_date,
         keyword=keyword,
@@ -1351,6 +1376,7 @@ def export_lines(
     customer_name: Optional[str] = Query(None),
     product_number: Optional[str] = Query(None),
     service_status: Optional[str] = Query(None),
+    ip_address: Optional[str] = Query(None, max_length=128, description="与专线查询使用相同IP筛选"),
     start_date: Optional[date] = Query(None),
     end_date: Optional[date] = Query(None),
     keyword: Optional[str] = Query(None),
@@ -1366,6 +1392,7 @@ def export_lines(
         customer_name=customer_name,
         product_number=product_number,
         service_status=service_status,
+        ip_address=ip_address,
         start_date=start_date,
         end_date=end_date,
         keyword=keyword,

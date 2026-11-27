@@ -23,16 +23,17 @@ python scripts/check_release.py
 | 检查 | 内容 | 是否需要 MySQL |
 | --- | --- | --- |
 | `test_community.py` | 鉴权、viewer 权限、SN 参数绑定、IPVPN 映射、完整原始数据、改密撤销会话、导入日志路径 | 否，部分数据库操作使用 SQLite / Mock |
+| `test_line_ip_search.py` | 四种原始 IP 字段、IPv4/IPv6、多地址、片段、分页、查询导出一致性、组合条件、参数安全与旧关键字兼容 | 否，SQLite JSON 查询，JSON_UNQUOTE 用标量兼容函数；MySQL 部分见 mysql_smoke |
 | `test_release_workflow.py` | 测试数据库保护、首次部署停止于配置步骤、包内外哈希、敏感文件排除、文档相对链接 | 否 |
 | `test_backup.py` | 备份失败不覆盖、流完整性、并发锁、空间/时效检查、本地告警、凭据文件及恢复实例身份保护 | 否，临时目录和 Mock，不读取生产配置 |
 | `test_restore_schema.py` | 恢复数据/行数/表结构差异拒绝，仅接受冗余字符集声明且明确报告 | 否，合成 SQL |
-| `frontend.cjs` | 虚构样例、CSV 内容转义、表头顺序、预览隔离 | 否，Node VM，不是浏览器视觉测试 |
+| `frontend.cjs` | 虚构样例、CSV 内容转义、表头顺序、IP 筛选与关键字、预览隔离 | 否，Node VM，不是浏览器视觉测试 |
 | `test_security.py` | 管理事务回滚、登录预算、会话版本、导入锁与模板校验 | 否，虚构数据与 SQLite，含真实子进程锁测试 |
 | `test_login_security.py` | 管理权限、配置校验与并发版本、IP 规范化/自身保护、到期解封、拒绝记录分页、审计失败回滚 | 否，复用隔离 SQLite fixture |
 | `frontend_security.cjs` | 默认隐藏业务框架、待验证/失效会话、退出隐藏与清理、旧响应拒绝、账号切换、多标签页 | 否，Node VM |
 | `mysql_security.py` | 旧库安全迁移、管理事务回滚、并发改密/下线、并发账号限流、遗留任务恢复 | 是，紧跟 mysql_smoke 在同一本机一次性测试库运行 |
 | `mysql_login_security.py` | 规则实时生效/并发保存、IP 拦截/过期/解封、账号计数保留、审计回滚、06 迁移幂等 | 是，紧跟 mysql_security，在无账号和配置的一次性测试库运行 |
-| `mysql_smoke.py` | 发布空库 SQL 恢复、重复初始化、无默认账号、Excel 演练/导入/去重、三类角色、详情、导出、退出登录 | 是，新建本机空测试库 |
+| `mysql_smoke.py` | 发布空库 SQL 恢复、重复初始化、无默认账号、Excel 演练/导入/去重、三类角色、IP 查询/导出与大小写/多地址、详情、退出登录 | 是，新建本机空测试库 |
 | `pip-audit` | 当前安装依赖的已知漏洞查询 | 否，需要互联网 |
 
 ## MySQL 集成测试

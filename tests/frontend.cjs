@@ -19,6 +19,30 @@ assert.equal(vm.runInContext('LINE_COLUMNS_ALL[4].key', context), 'bandwidth');
 assert.equal(vm.runInContext('LINE_COLUMNS_ALL[5].key', context), 'access_method');
 assert.equal(vm.runInContext('getLineColumns("互联网专线")[4].key', context), 'access_method');
 console.log('Frontend fixtures, CSV safety and column order passed');
+vm.runInContext(source.slice(source.indexOf('function textIncludes('), source.indexOf('function filterPreviewOnu(')), context);
+vm.runInContext(`
+  const originalLineItems = previewData.lineItems;
+  previewData.lineItems = [
+    {id: 1, source_type: '互联网专线', user_address: '192.0.2.10,2001:DB8::10/64', gateway_address: '192.0.2.9', order_no: 'ORDER-1'},
+    {id: 2, source_type: 'IPVPN专线', raw_data: {'自带客户端互联IP': '198.51.100.210/29|198.51.100.214/29', '自带局端互联IP': '198.51.100.209/29'}},
+    {id: 3, source_type: '传输专线', raw_data: {'备注': '192.0.2.10'}, client_room_address: 'Synthetic room'}
+  ];
+`, context);
+for (const field of ['ip_address', 'keyword']) {
+  for (const [value, id] of [['192.0.2.10', 1], ['192.0.2.9', 1], ['2001:db8::10', 1],
+    ['198.51.100.214', 2], ['198.51.100.209/29', 2]]) {
+    const result = context.filterPreviewLines({[field]: value});
+    assert.equal(result.length, 1);
+    assert.equal(result[0].id, id);
+  }
+}
+assert.equal(context.filterPreviewLines({ip_address: '192.0.2.10', source_type: 'IPVPN专线'}).length, 0);
+assert.equal(context.filterPreviewLines({ip_address: '%'}).length, 0);
+assert.equal(context.filterPreviewLines({ip_address: 'Synthetic room'}).length, 0);
+assert.equal(context.filterPreviewLines({keyword: 'ORDER-1'}).length, 1);
+assert.equal(context.filterPreviewLines({}).length, 3);
+vm.runInContext('previewData.lineItems = originalLineItems;', context);
+console.log('IP filters, IPVPN raw fields and keyword preview checks passed');
 assert.equal(context.csvEscape('alpha\rbeta'), '"alpha\rbeta"');
 assert.equal(context.csvEscape('a,b'), '"a,b"');
 assert.equal(context.csvEscape('a"b'), '"a""b"');
